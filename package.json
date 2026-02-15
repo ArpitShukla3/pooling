@@ -1,0 +1,14 @@
+{
+  "name": "hintro",
+  "version": "1.0.0",
+  "description": "A production-grade ride pooling system for airport transfers. Groups passengers into shared cabs based on pickup proximity, destination terminal, time window, and capacity constraints — with dynamic pricing, real-time updates, and route optimization.",
+  "main": "index.js",
+  "scripts": {
+    "infra": "docker compose up postgres redis -d",
+    "backend": "cd backend && npm i && npm run migrate && npm run seed && npm start",
+    "frontend": "cd frontend && npm i && npm run dev",
+    "dev": "concurrently -n INFRA,BACKEND,FRONTEND -c blue,green,yellow \"npm run infra\" \"npm run backend\" \"npm run frontend\""
+  },
+  "author": "",
+  "license": "ISC"
+}

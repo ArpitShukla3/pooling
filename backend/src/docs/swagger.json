@@ -1,0 +1,678 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "Smart Airport Ride Pooling API",
+        "description": "Production-grade API for airport ride pooling with dynamic pricing, route optimization, and real-time updates.",
+        "version": "1.0.0",
+        "contact": {
+            "name": "Airport Ride Pooling Team"
+        }
+    },
+    "servers": [
+        {
+            "url": "http://localhost:3001",
+            "description": "Local development server"
+        }
+    ],
+    "paths": {
+        "/passengers": {
+            "post": {
+                "tags": [
+                    "Passengers"
+                ],
+                "summary": "Create a new passenger",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreatePassenger"
+                            },
+                            "example": {
+                                "name": "Alice Johnson",
+                                "phone": "+91-9000000001",
+                                "pickup_lat": 12.9716,
+                                "pickup_lng": 77.5946,
+                                "drop_lat": 13.1989,
+                                "drop_lng": 77.7068,
+                                "luggage_units": 2,
+                                "seat_count": 1,
+                                "detour_tolerance_km": 5.0
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Passenger created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Passenger"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Missing required fields"
+                    }
+                }
+            }
+        },
+        "/passengers/{id}": {
+            "get": {
+                "tags": [
+                    "Passengers"
+                ],
+                "summary": "Get passenger by ID",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Passenger found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Passenger"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Passenger not found"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Passengers"
+                ],
+                "summary": "Cancel a passenger and their rides",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Passenger cancelled",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Passenger"
+                                        },
+                                        "cancelledRides": {
+                                            "type": "integer"
+                                        },
+                                        "affectedPools": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "integer"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Passenger not found"
+                    }
+                }
+            }
+        },
+        "/rides/request": {
+            "post": {
+                "tags": [
+                    "Rides"
+                ],
+                "summary": "Request a new ride",
+                "description": "Creates a ride and queues a pooling computation job via BullMQ.",
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Optional idempotency key to prevent duplicate ride creation"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "passenger_id"
+                                ],
+                                "properties": {
+                                    "passenger_id": {
+                                        "type": "integer"
+                                    }
+                                }
+                            },
+                            "example": {
+                                "passenger_id": 1
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Ride created and pooling queued",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Ride"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request"
+                    },
+                    "404": {
+                        "description": "Passenger not found"
+                    }
+                }
+            }
+        },
+        "/rides/{id}": {
+            "get": {
+                "tags": [
+                    "Rides"
+                ],
+                "summary": "Get ride details",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Ride found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RideDetail"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Ride not found"
+                    }
+                }
+            }
+        },
+        "/rides/cancel": {
+            "post": {
+                "tags": [
+                    "Rides"
+                ],
+                "summary": "Cancel a ride",
+                "description": "Cancels a ride and recomputes the pool route and prices for remaining passengers.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "ride_id"
+                                ],
+                                "properties": {
+                                    "ride_id": {
+                                        "type": "integer"
+                                    }
+                                }
+                            },
+                            "example": {
+                                "ride_id": 1
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Ride cancelled, pool recomputed"
+                    }
+                }
+            }
+        },
+        "/rides/available-pools": {
+            "get": {
+                "tags": [
+                    "Rides"
+                ],
+                "summary": "List pools with available capacity",
+                "responses": {
+                    "200": {
+                        "description": "Available pools with their rides",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PoolWithRides"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/pool/compute": {
+            "post": {
+                "tags": [
+                    "Pooling"
+                ],
+                "summary": "Trigger pooling computation",
+                "description": "Runs the greedy insertion pooling algorithm. Uses Redis distributed lock to prevent concurrent executions.",
+                "responses": {
+                    "200": {
+                        "description": "Pooling result",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "poolsCreated": {
+                                                    "type": "integer"
+                                                },
+                                                "ridesAssigned": {
+                                                    "type": "integer"
+                                                },
+                                                "errors": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/pool/{id}": {
+            "get": {
+                "tags": [
+                    "Pooling"
+                ],
+                "summary": "Get pool details with all rides",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Pool detail",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PoolDetail"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Pool not found"
+                    }
+                }
+            }
+        },
+        "/simulate/bulk-requests": {
+            "post": {
+                "tags": [
+                    "Admin / Simulation"
+                ],
+                "summary": "Generate bulk ride requests for load testing",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "count": {
+                                        "type": "integer",
+                                        "default": 10,
+                                        "maximum": 100
+                                    }
+                                }
+                            },
+                            "example": {
+                                "count": 20
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Simulation results"
+                    }
+                }
+            }
+        },
+        "/metrics": {
+            "get": {
+                "tags": [
+                    "Admin / Simulation"
+                ],
+                "summary": "Get system metrics",
+                "description": "Returns ride, pool, cab statistics, last pooling run info, and server metrics.",
+                "responses": {
+                    "200": {
+                        "description": "System metrics"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "CreatePassenger": {
+                "type": "object",
+                "required": [
+                    "name",
+                    "pickup_lat",
+                    "pickup_lng",
+                    "drop_lat",
+                    "drop_lng"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": "string"
+                    },
+                    "pickup_lat": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "pickup_lng": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "drop_lat": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "drop_lng": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "luggage_units": {
+                        "type": "integer",
+                        "default": 1
+                    },
+                    "seat_count": {
+                        "type": "integer",
+                        "default": 1
+                    },
+                    "detour_tolerance_km": {
+                        "type": "number",
+                        "default": 5.0
+                    }
+                }
+            },
+            "Passenger": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": "string"
+                    },
+                    "pickup_lat": {
+                        "type": "number"
+                    },
+                    "pickup_lng": {
+                        "type": "number"
+                    },
+                    "drop_lat": {
+                        "type": "number"
+                    },
+                    "drop_lng": {
+                        "type": "number"
+                    },
+                    "luggage_units": {
+                        "type": "integer"
+                    },
+                    "seat_count": {
+                        "type": "integer"
+                    },
+                    "detour_tolerance_km": {
+                        "type": "number"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "active",
+                            "cancelled"
+                        ]
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "Ride": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "passenger_id": {
+                        "type": "integer"
+                    },
+                    "pool_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "pending",
+                            "pooled",
+                            "confirmed",
+                            "en_route",
+                            "completed",
+                            "cancelled"
+                        ]
+                    },
+                    "price": {
+                        "type": "number",
+                        "nullable": true
+                    },
+                    "price_breakdown": {
+                        "type": "object"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "RideDetail": {
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/Ride"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "passenger_name": {
+                                "type": "string"
+                            },
+                            "pool": {
+                                "$ref": "#/components/schemas/PoolDetail"
+                            }
+                        }
+                    }
+                ]
+            },
+            "PoolWithRides": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "cab_id": {
+                        "type": "integer"
+                    },
+                    "plate_number": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "seats_used": {
+                        "type": "integer"
+                    },
+                    "luggage_used": {
+                        "type": "integer"
+                    },
+                    "available_seats": {
+                        "type": "integer"
+                    },
+                    "available_luggage": {
+                        "type": "integer"
+                    },
+                    "rides": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "passenger": {
+                                    "type": "string"
+                                },
+                                "status": {
+                                    "type": "string"
+                                },
+                                "price": {
+                                    "type": "number"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "PoolDetail": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "cab_id": {
+                        "type": "integer"
+                    },
+                    "plate_number": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "route_order": {
+                        "type": "array"
+                    },
+                    "total_distance": {
+                        "type": "number"
+                    },
+                    "deviation_score": {
+                        "type": "number"
+                    },
+                    "seats_used": {
+                        "type": "integer"
+                    },
+                    "luggage_used": {
+                        "type": "integer"
+                    }
+                }
+            }
+        }
+    }
+}
